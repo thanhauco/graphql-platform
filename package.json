@@ -1,0 +1,70 @@
+{
+  "name": "nebular-sagan",
+  "version": "1.0.0",
+  "description": "Production-Grade GraphQL Platform with Federation, Security, and Observability",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "concurrently \"npm:dev:*\"",
+    "dev:gateway": "ts-node-dev --respawn src/gateway/server.ts",
+    "dev:users": "ts-node-dev --respawn src/subgraphs/users/server.ts",
+    "dev:products": "ts-node-dev --respawn src/subgraphs/products/server.ts",
+    "dev:orders": "ts-node-dev --respawn src/subgraphs/orders/server.ts",
+    "start": "node dist/gateway/server.js",
+    "test": "jest",
+    "test:integration": "jest --config jest.integration.config.js",
+    "test:coverage": "jest --coverage",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --ext .ts",
+    "lint:fix": "eslint src --ext .ts --fix",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "compose": "rover supergraph compose --config supergraph.yaml"
+  },
+  "keywords": [
+    "graphql",
+    "apollo",
+    "federation",
+    "gateway",
+    "microservices",
+    "observability"
+  ],
+  "author": "Thanh Vu <thanhauco@gmail.com>",
+  "license": "MIT",
+  "dependencies": {
+    "@apollo/gateway": "^2.5.0",
+    "@apollo/server": "^4.9.0",
+    "@apollo/subgraph": "^2.5.0",
+    "@opentelemetry/api": "^1.6.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.40.0",
+    "@opentelemetry/exporter-jaeger": "^1.17.0",
+    "@opentelemetry/exporter-prometheus": "^0.43.0",
+    "@opentelemetry/sdk-node": "^0.43.0",
+    "graphql": "^16.8.0",
+    "graphql-depth-limit": "^1.1.0",
+    "graphql-query-complexity": "^0.12.0",
+    "ioredis": "^5.3.0",
+    "jsonwebtoken": "^9.0.2",
+    "jwks-rsa": "^3.1.0",
+    "pino": "^8.16.0",
+    "prom-client": "^15.0.0",
+    "uuid": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.0",
+    "@types/jsonwebtoken": "^9.0.0",
+    "@types/node": "^20.8.0",
+    "@types/uuid": "^9.0.0",
+    "@typescript-eslint/eslint-plugin": "^6.7.0",
+    "@typescript-eslint/parser": "^6.7.0",
+    "concurrently": "^8.2.0",
+    "eslint": "^8.50.0",
+    "jest": "^29.7.0",
+    "prettier": "^3.0.0",
+    "ts-jest": "^29.1.0",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.2.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
