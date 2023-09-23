@@ -1,0 +1,125 @@
+"""
+Users Subgraph - Federated GraphQL Schema
+"""
+
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable", "@external", "@provides", "@requires"])
+
+type Query {
+  """Get the currently authenticated user"""
+  me: User
+  
+  """Get a user by their ID"""
+  user(id: ID!): User
+  
+  """List all users with pagination"""
+  users(first: Int = 10, after: String): UserConnection!
+}
+
+type Mutation {
+  """Update the current user's profile"""
+  updateProfile(input: UpdateProfileInput!): User!
+  
+  """Change user role (admin only)"""
+  changeUserRole(userId: ID!, role: UserRole!): User! @auth(requires: ADMIN)
+  
+  """Deactivate a user account"""
+  deactivateUser(userId: ID!): Boolean! @auth(requires: ADMIN)
+}
+
+"""User entity - the primary key for federation"""
+type User @key(fields: "id") {
+  id: ID!
+  email: String!
+  username: String!
+  displayName: String
+  avatarUrl: String
+  role: UserRole!
+  status: UserStatus!
+  
+  """When the user account was created"""
+  createdAt: DateTime!
+  
+  """Last time the user was active"""
+  lastActiveAt: DateTime
+  
+  """User preferences and settings"""
+  preferences: UserPreferences
+}
+
+type UserPreferences {
+  theme: Theme!
+  language: String!
+  notifications: NotificationSettings!
+  timezone: String!
+}
+
+type NotificationSettings {
+  email: Boolean!
+  push: Boolean!
+  sms: Boolean!
+  marketing: Boolean!
+}
+
+enum UserRole {
+  ADMIN
+  MODERATOR
+  USER
+  GUEST
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  PENDING_VERIFICATION
+}
+
+enum Theme {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
+type UserConnection {
+  edges: [UserEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type UserEdge {
+  node: User!
+  cursor: String!
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}
+
+input UpdateProfileInput {
+  displayName: String
+  avatarUrl: String
+  preferences: UserPreferencesInput
+}
+
+input UserPreferencesInput {
+  theme: Theme
+  language: String
+  timezone: String
+  notifications: NotificationSettingsInput
+}
+
+input NotificationSettingsInput {
+  email: Boolean
+  push: Boolean
+  sms: Boolean
+  marketing: Boolean
+}
+
+"""Authorization directive for field-level access control"""
+directive @auth(requires: UserRole!) on FIELD_DEFINITION
+
+"""Custom scalar for ISO 8601 datetime"""
+scalar DateTime
