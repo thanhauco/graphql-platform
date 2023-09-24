@@ -1,0 +1,193 @@
+"""
+Products Subgraph - Federated GraphQL Schema
+"""
+
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable", "@external", "@provides", "@requires"])
+
+type Query {
+  """Get a product by ID"""
+  product(id: ID!): Product
+  
+  """Search products with filters"""
+  products(
+    search: String
+    category: String
+    minPrice: Float
+    maxPrice: Float
+    inStock: Boolean
+    first: Int = 20
+    after: String
+  ): ProductConnection!
+  
+  """Get all product categories"""
+  categories: [Category!]!
+  
+  """Get featured products for homepage"""
+  featuredProducts(limit: Int = 5): [Product!]!
+}
+
+type Mutation {
+  """Create a new product (admin only)"""
+  createProduct(input: CreateProductInput!): Product! @auth(requires: ADMIN)
+  
+  """Update an existing product"""
+  updateProduct(id: ID!, input: UpdateProductInput!): Product! @auth(requires: ADMIN)
+  
+  """Delete a product"""
+  deleteProduct(id: ID!): Boolean! @auth(requires: ADMIN)
+  
+  """Update product inventory"""
+  updateInventory(productId: ID!, quantity: Int!): Product! @auth(requires: ADMIN)
+}
+
+"""Product entity with federation key"""
+type Product @key(fields: "id") {
+  id: ID!
+  sku: String!
+  name: String!
+  description: String
+  price: Price!
+  
+  """Product images"""
+  images: [ProductImage!]!
+  
+  """Product category"""
+  category: Category!
+  
+  """Inventory status"""
+  inventory: Inventory!
+  
+  """Product attributes (size, color, etc.)"""
+  attributes: [ProductAttribute!]!
+  
+  """Average rating from reviews"""
+  averageRating: Float
+  
+  """Number of reviews"""
+  reviewCount: Int!
+  
+  """SEO metadata"""
+  seo: SEOMetadata
+  
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type Price {
+  amount: Float!
+  currency: String!
+  """Original price before discount"""
+  originalAmount: Float
+  """Discount percentage if on sale"""
+  discountPercent: Float
+}
+
+type ProductImage {
+  url: String!
+  alt: String
+  width: Int
+  height: Int
+  isPrimary: Boolean!
+}
+
+type Category @key(fields: "id") {
+  id: ID!
+  name: String!
+  slug: String!
+  description: String
+  parentId: ID
+  """Products in this category"""
+  products(first: Int = 10): [Product!]!
+}
+
+type Inventory {
+  quantity: Int!
+  reserved: Int!
+  available: Int!
+  lowStockThreshold: Int!
+  isLowStock: Boolean!
+  isOutOfStock: Boolean!
+}
+
+type ProductAttribute {
+  name: String!
+  value: String!
+}
+
+type SEOMetadata {
+  title: String
+  description: String
+  keywords: [String!]
+}
+
+type ProductConnection {
+  edges: [ProductEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type ProductEdge {
+  node: Product!
+  cursor: String!
+}
+
+type PageInfo @shareable {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}
+
+input CreateProductInput {
+  sku: String!
+  name: String!
+  description: String
+  price: PriceInput!
+  categoryId: ID!
+  images: [ProductImageInput!]
+  attributes: [ProductAttributeInput!]
+  inventory: InventoryInput!
+}
+
+input UpdateProductInput {
+  name: String
+  description: String
+  price: PriceInput
+  categoryId: ID
+  images: [ProductImageInput!]
+  attributes: [ProductAttributeInput!]
+}
+
+input PriceInput {
+  amount: Float!
+  currency: String!
+  originalAmount: Float
+  discountPercent: Float
+}
+
+input ProductImageInput {
+  url: String!
+  alt: String
+  isPrimary: Boolean
+}
+
+input ProductAttributeInput {
+  name: String!
+  value: String!
+}
+
+input InventoryInput {
+  quantity: Int!
+  lowStockThreshold: Int = 10
+}
+
+directive @auth(requires: UserRole!) on FIELD_DEFINITION
+
+enum UserRole {
+  ADMIN
+  MODERATOR
+  USER
+  GUEST
+}
+
+scalar DateTime
