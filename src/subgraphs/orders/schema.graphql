@@ -1,0 +1,233 @@
+"""
+Orders Subgraph - Federated GraphQL Schema
+Cross-references Users and Products subgraphs
+"""
+
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable", "@external", "@provides", "@requires", "@extends"])
+
+type Query {
+  """Get an order by ID"""
+  order(id: ID!): Order
+  
+  """Get orders for the current user"""
+  myOrders(status: OrderStatus, first: Int = 10, after: String): OrderConnection!
+  
+  """Get all orders (admin only)"""
+  orders(
+    userId: ID
+    status: OrderStatus
+    dateFrom: DateTime
+    dateTo: DateTime
+    first: Int = 20
+    after: String
+  ): OrderConnection! @auth(requires: ADMIN)
+}
+
+type Mutation {
+  """Create a new order"""
+  createOrder(input: CreateOrderInput!): Order!
+  
+  """Update order status (admin/owner)"""
+  updateOrderStatus(orderId: ID!, status: OrderStatus!): Order!
+  
+  """Cancel an order"""
+  cancelOrder(orderId: ID!, reason: String): Order!
+  
+  """Add a review for an order item"""
+  addOrderReview(orderId: ID!, productId: ID!, review: ReviewInput!): OrderItem!
+}
+
+type Order @key(fields: "id") {
+  id: ID!
+  
+  """Order number for display"""
+  orderNumber: String!
+  
+  """Reference to the user who placed the order"""
+  user: User!
+  
+  """Order line items"""
+  items: [OrderItem!]!
+  
+  """Order status"""
+  status: OrderStatus!
+  
+  """Shipping details"""
+  shipping: ShippingInfo!
+  
+  """Payment details"""
+  payment: PaymentInfo!
+  
+  """Order totals"""
+  totals: OrderTotals!
+  
+  """Order notes"""
+  notes: String
+  
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type OrderItem {
+  id: ID!
+  product: Product!
+  quantity: Int!
+  unitPrice: Float!
+  totalPrice: Float!
+  review: Review
+}
+
+"""Extended User type from users subgraph"""
+type User @key(fields: "id") @extends {
+  id: ID! @external
+  """Orders placed by this user"""
+  orders(first: Int = 10): [Order!]!
+}
+
+"""Extended Product type from products subgraph"""
+type Product @key(fields: "id") @extends {
+  id: ID! @external
+  name: String! @external
+  price: Price! @external
+}
+
+extend type Price @shareable {
+  amount: Float!
+  currency: String!
+}
+
+type ShippingInfo {
+  address: Address!
+  method: ShippingMethod!
+  trackingNumber: String
+  estimatedDelivery: DateTime
+  actualDelivery: DateTime
+}
+
+type Address {
+  line1: String!
+  line2: String
+  city: String!
+  state: String!
+  postalCode: String!
+  country: String!
+}
+
+type PaymentInfo {
+  method: PaymentMethod!
+  status: PaymentStatus!
+  transactionId: String
+  paidAt: DateTime
+}
+
+type OrderTotals {
+  subtotal: Float!
+  shipping: Float!
+  tax: Float!
+  discount: Float!
+  total: Float!
+}
+
+type Review {
+  rating: Int!
+  title: String
+  comment: String
+  createdAt: DateTime!
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum ShippingMethod {
+  STANDARD
+  EXPRESS
+  OVERNIGHT
+  PICKUP
+}
+
+enum PaymentMethod {
+  CREDIT_CARD
+  PAYPAL
+  BANK_TRANSFER
+  CRYPTO
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+type OrderConnection {
+  edges: [OrderEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type OrderEdge {
+  node: Order!
+  cursor: String!
+}
+
+type PageInfo @shareable {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}
+
+input CreateOrderInput {
+  items: [OrderItemInput!]!
+  shipping: ShippingInput!
+  payment: PaymentInput!
+  notes: String
+}
+
+input OrderItemInput {
+  productId: ID!
+  quantity: Int!
+}
+
+input ShippingInput {
+  address: AddressInput!
+  method: ShippingMethod!
+}
+
+input AddressInput {
+  line1: String!
+  line2: String
+  city: String!
+  state: String!
+  postalCode: String!
+  country: String!
+}
+
+input PaymentInput {
+  method: PaymentMethod!
+  token: String
+}
+
+input ReviewInput {
+  rating: Int!
+  title: String
+  comment: String
+}
+
+directive @auth(requires: UserRole!) on FIELD_DEFINITION
+
+enum UserRole {
+  ADMIN
+  MODERATOR
+  USER
+  GUEST
+}
+
+scalar DateTime
