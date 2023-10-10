@@ -1,0 +1,172 @@
+# Service Level Indicators & Objectives
+# Nebular Sagan GraphQL Platform
+
+service:
+  name: nebular-sagan
+  description: Production GraphQL Platform
+  owner: platform-team
+  tier: tier-1  # Mission critical
+
+---
+# SLI Definitions
+slis:
+  # Availability SLI
+  - name: availability
+    description: Percentage of successful GraphQL requests
+    measurement:
+      numerator: graphql_requests_total{status="success"}
+      denominator: graphql_requests_total
+    unit: percentage
+    good_threshold: 99.9
+
+  # Latency SLI (p50)
+  - name: latency_p50
+    description: 50th percentile request latency
+    measurement:
+      metric: histogram_quantile(0.5, graphql_request_duration_seconds)
+    unit: milliseconds
+    good_threshold: 100
+
+  # Latency SLI (p99)
+  - name: latency_p99
+    description: 99th percentile request latency
+    measurement:
+      metric: histogram_quantile(0.99, graphql_request_duration_seconds)
+    unit: milliseconds
+    good_threshold: 500
+
+  # Error Rate SLI
+  - name: error_rate
+    description: Percentage of requests resulting in errors
+    measurement:
+      numerator: graphql_errors_total
+      denominator: graphql_requests_total
+    unit: percentage
+    good_threshold: 0.1  # 0.1% error rate max
+
+  # Throughput SLI
+  - name: throughput
+    description: Requests processed per second
+    measurement:
+      metric: rate(graphql_requests_total[5m])
+    unit: requests_per_second
+    good_threshold: 1000
+
+---
+# SLO Definitions
+slos:
+  - name: api_availability
+    sli: availability
+    target: 99.9
+    window: 30d
+    error_budget:
+      monthly_minutes: 43.2  # 30 days * 0.1%
+    alerting:
+      burn_rate_1h: 14.4  # Fast burn
+      burn_rate_6h: 6     # Slow burn
+
+  - name: api_latency_p99
+    sli: latency_p99
+    target: 99.0  # 99% of requests under 500ms
+    window: 30d
+    alerting:
+      burn_rate_1h: 10
+      burn_rate_6h: 5
+
+  - name: api_error_rate
+    sli: error_rate
+    target: 99.9  # Less than 0.1% errors
+    window: 30d
+    alerting:
+      burn_rate_1h: 14.4
+      burn_rate_6h: 6
+
+---
+# Error Budget Policy
+error_budget_policy:
+  thresholds:
+    - level: green
+      remaining: ">50%"
+      actions:
+        - "Normal development velocity"
+        - "Feature work prioritized"
+    
+    - level: yellow
+      remaining: "25-50%"
+      actions:
+        - "Increased monitoring"
+        - "Review recent deployments"
+        - "Limit risky changes"
+    
+    - level: orange
+      remaining: "10-25%"
+      actions:
+        - "Freeze feature deployments"
+        - "Focus on reliability improvements"
+        - "Increase testing coverage"
+    
+    - level: red
+      remaining: "<10%"
+      actions:
+        - "All hands on reliability"
+        - "Roll back recent changes"
+        - "Incident response mode"
+        - "Post-incident review required"
+
+---
+# Alert Definitions
+alerts:
+  - name: HighErrorRate
+    expr: |
+      (
+        sum(rate(graphql_errors_total[5m]))
+        /
+        sum(rate(graphql_requests_total[5m]))
+      ) > 0.01
+    for: 5m
+    severity: critical
+    annotations:
+      summary: "GraphQL API error rate above 1%"
+      runbook: "/sre/runbooks/high-error-rate.md"
+
+  - name: HighLatency
+    expr: |
+      histogram_quantile(0.99, 
+        sum(rate(graphql_request_duration_seconds_bucket[5m])) by (le)
+      ) > 1
+    for: 5m
+    severity: warning
+    annotations:
+      summary: "GraphQL API p99 latency above 1 second"
+      runbook: "/sre/runbooks/high-latency.md"
+
+  - name: CircuitBreakerOpen
+    expr: circuit_breaker_state > 1
+    for: 1m
+    severity: critical
+    annotations:
+      summary: "Circuit breaker is open for {{ $labels.service }}"
+      runbook: "/sre/runbooks/circuit-breaker.md"
+
+  - name: RateLimitExceeded
+    expr: rate(rate_limit_rejections_total[5m]) > 10
+    for: 5m
+    severity: warning
+    annotations:
+      summary: "High rate of rate limit rejections"
+      runbook: "/sre/runbooks/rate-limiting.md"
+
+  - name: ErrorBudgetBurn
+    expr: |
+      (
+        1 - (
+          sum(rate(graphql_requests_total{status="success"}[1h]))
+          /
+          sum(rate(graphql_requests_total[1h]))
+        )
+      ) / (1 - 0.999) > 14.4
+    for: 5m
+    severity: page
+    annotations:
+      summary: "Error budget burning faster than expected"
+      runbook: "/sre/runbooks/error-budget.md"
