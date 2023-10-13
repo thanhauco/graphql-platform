@@ -1,0 +1,105 @@
+version: '3.8'
+
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "4000:4000"
+    environment:
+      - NODE_ENV=production
+      - REDIS_URL=redis://redis:6379
+      - USERS_SERVICE_URL=http://users:4001/graphql
+      - PRODUCTS_SERVICE_URL=http://products:4002/graphql
+      - ORDERS_SERVICE_URL=http://orders:4003/graphql
+      - JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+    depends_on:
+      - redis
+      - users
+      - products
+      - orders
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "http://localhost:4000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  users:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.subgraph
+      args:
+        SUBGRAPH: users
+    ports:
+      - "4001:4001"
+    environment:
+      - NODE_ENV=production
+      - PORT=4001
+
+  products:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.subgraph
+      args:
+        SUBGRAPH: products
+    ports:
+      - "4002:4002"
+    environment:
+      - NODE_ENV=production
+      - PORT=4002
+
+  orders:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.subgraph
+      args:
+        SUBGRAPH: orders
+    ports:
+      - "4003:4003"
+    environment:
+      - NODE_ENV=production
+      - PORT=4003
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.50
+    ports:
+      - "16686:16686"  # UI
+      - "14268:14268"  # Accept traces
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+
+  grafana:
+    image: grafana/grafana:10.1.0
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./dashboards/grafana:/etc/grafana/provisioning/dashboards
+      - grafana_data:/var/lib/grafana
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+
+volumes:
+  redis_data:
+  prometheus_data:
+  grafana_data:
