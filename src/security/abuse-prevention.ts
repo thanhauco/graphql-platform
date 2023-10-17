@@ -199,12 +199,13 @@ export function createAbusePrevention(
           logger.debug({ depth, complexity, aliasCount, operationName }, 'Query analysis passed');
         },
 
-        async willSendResponse({ response, context }) {
-          // Add security headers to response
-          // BUG: This doesn't actually work in Apollo Server 4
-          if (response.http) {
+        async willSendResponse({ response }) {
+          // Fixed: Properly add security headers in Apollo Server 4
+          if (response.http?.headers) {
             response.http.headers.set('X-Content-Type-Options', 'nosniff');
             response.http.headers.set('X-Frame-Options', 'DENY');
+            response.http.headers.set('X-XSS-Protection', '1; mode=block');
+            response.http.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
           }
         },
       };
