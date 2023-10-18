@@ -8,16 +8,39 @@ import { getConfig } from '../common/config';
 
 const config = getConfig();
 
-// Fields to redact from logs
+// Fields to redact from logs - now with deep nesting support
 const REDACTED_FIELDS = [
   'password',
   'token',
   'authorization',
   'credit_card',
+  'creditCard',
   'ssn',
   'secret',
   'api_key',
   'apiKey',
+  'accessToken',
+  'refreshToken',
+  'privateKey',
+];
+
+// Deep redaction paths for nested objects
+const DEEP_REDACT_PATHS = [
+  '*.password',
+  '*.token',
+  '*.secret',
+  '**.password',
+  '**.token', 
+  '**.secret',
+  '**.authorization',
+  '**.creditCard',
+  '**.credit_card',
+  'body.password',
+  'body.*.password',
+  'input.password',
+  'input.*.password',
+  'headers.authorization',
+  'headers.cookie',
 ];
 
 // Create base logger
